@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>shoIsho - Kantin Nuansa Alam</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            background-color: #fafaf9; /* stone-50 */
+        }
+        .animate-fade-in-up {
+            animation: fadeInUp 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+        }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .btn-primary {
+            background-image: linear-gradient(to right, #059669, #047857); /* emerald-600 to emerald-700 */
+            color: white;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px 0 rgba(4, 120, 87, 0.3);
+        }
+        .btn-primary:hover {
+            box-shadow: 0 6px 20px 0 rgba(4, 120, 87, 0.4);
+            transform: translateY(-2px);
+        }
+        .btn-secondary {
+            background-color: #f5f5f4; /* stone-100 */
+            color: #44403c; /* stone-700 */
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        .btn-secondary:hover {
+            background-color: #e7e5e4; /* stone-200 */
+        }
+        .card {
+            background-color: white;
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -4px rgba(0, 0, 0, 0.05);
+            border: 1px solid #f5f5f4; /* stone-100 */
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.07), 0 8px 10px -6px rgba(0, 0, 0, 0.07);
+        }
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: rgba(28, 25, 23, 0.6); /* stone-900 / 60% */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            backdrop-filter: blur(4px);
+        }
+        .status-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: capitalize;
+        }
+        .status-pending, .status-baru { background-color: #fef3c7; color: #b45309; } /* amber */
+        .status-completed, .status-selesai { background-color: #dcfce7; color: #15803d; } /* emerald */
+        .status-cancelled { background-color: #fee2e2; color: #b91c1c; } /* red */
+        .status-diproses, .status-siap { background-color: #e0f2fe; color: #0369a1; } /* sky */
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #fafaf9; }
+        ::-webkit-scrollbar-thumb { background: #a8a29e; border-radius: 4px; } /* stone-400 */
+        ::-webkit-scrollbar-thumb:hover { background: #78716c; } /* stone-500 */
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-800">
+
+    <div id="app"></div>
+
+    <script>
+        // --- MOCK DATA & STATE ---
+        let appSettings = {
+            commissionRate: 10,
+            notifications: { newOrder: true, newComplaint: true },
+            canteenSchedule: {
+                senin: { open: '08:00', close: '16:00', isOpen: true },
+                selasa: { open: '08:00', close: '16:00', isOpen: true },
+                rabu: { open: '08:00', close: '16:00', isOpen: true },
+                kamis: { open: '08:00', close: '16:00', isOpen: true },
+                jumat: { open: '08:00', close: '16:00', isOpen: true },
+                sabtu: { open: '09:00', close: '14:00', isOpen: false },
+                minggu: { open: '09:00', close: '14:00', isOpen: false },
+            }
+        };
+
+        let mockUsers = [
+            { uid: 'admin01', name: 'Admin Utama', email: 'admin@email.com', password: '123', role: 'admin', isActive: true },
+            { uid: 'penjual01', name: 'Kantin Bu Ida', email: 'penjual@email.com', password: '123', role: 'penjual', storeStatus: 'open', isActive: true },
+            { uid: 'penjual02', name: 'Bakso Pak Kumis', email: 'bakso@email.com', password: '123', role: 'penjual', storeStatus: 'closed', isActive: true },
+            { uid: 'siswa01', name: 'Budi Santoso', email: 'siswa@email.com', password: '123', role: 'pembeli', isActive: true, address: { street: 'Jl. Melati', city: 'Kampus A', note: 'Gedung B' }, preferences: {}, favorites: ['p01'] }
+        ];
+
+        let mockProducts = [
+            { id: 'p01', sellerId: 'penjual01', name: 'Nasi Goreng Spesial', price: 15000, available: true, imageUrl: 'https://placehold.co/400x300/e7e5e4/44403c?text=Nasi+Goreng' },
+            { id: 'p02', sellerId: 'penjual01', name: 'Mie Ayam Bakso', price: 12000, available: true, imageUrl: 'https://placehold.co/400x300/e7e5e4/44403c?text=Mie+Ayam' },
+            { id: 'p03', sellerId: 'penjual01', name: 'Es Teh Manis', price: 3000, available: true, imageUrl: 'https://placehold.co/400x300/e7e5e4/44403c?text=Es+Teh' },
+            { id: 'p04', sellerId: 'penjual02', name: 'Bakso Urat', price: 18000, available: true, imageUrl: 'https://placehold.co/400x300/e7e5e4/44403c?text=Bakso+Urat' },
+        ];
+        
+        let mockOrders = [
+             { id: 'ord001', userId: 'siswa01', sellerId: 'penjual01', items: [{name: 'Es Teh', quantity: 2, price: 3000}], total: 6000, status: 'completed', timestamp: new Date().toISOString() }
+        ];
+        let mockComplaints = [];
+        let adminEarnings = 150000;
+
+        const state = {
+            currentUser: null,
+            currentPage: 'login', // login, register, adminDashboard, penjualDashboard, pembeliMenu, pembeliCart, pembeliSettings
+            adminView: 'overview', // overview, users, settings
+            penjualView: 'orders', // orders, products
+            searchQuery: '',
+            cart: [],
+            notification: { message: '', type: '' },
+            isProductModalOpen: false, editingProduct: null,
+            isUserModalOpen: false, editingUser: null,
+            isComplaintModalOpen: false
+        };
+
+        // --- APP LOGIC ---
+        window.app = {
+            // Navigation & Render
+            navigateTo: (page) => { state.currentPage = page; render(); },
+            setAdminView: (view) => { state.adminView = view; render(); },
+            setPenjualView: (view) => { state.penjualView = view; render(); },
+            setSearchQuery: (q) => { state.searchQuery = q; render(); },
+
+            // Auth
+            handleLogin: (e) => {
+                e.preventDefault();
+                const { email, password } = e.target.elements;
+                const user = mockUsers.find(u => u.email === email.value && u.password === password.value);
+                if (user) {
+                    if (!user.isActive) return showNotif('Akun dinonaktifkan.', 'error');
+                    state.currentUser = user;
+                    showNotif(`Selamat datang, ${user.name}!`, 'success');
+                    const map = { admin: 'adminDashboard', penjual: 'penjualDashboard', pembeli: 'pembeliMenu' };
+                    state.currentPage = map[user.role];
+                    render();
+                } else {
+                    showNotif('Email atau sandi salah.', 'error');
+                }
+            },
+            handleRegister: (e) => {
+                e.preventDefault();
+                const { name, email, password, role } = e.target.elements;
+                if (mockUsers.find(u => u.email === email.value)) return showNotif('Email sudah terdaftar', 'error');
+                mockUsers.push({ 
+                    uid: 'u'+Date.now(), name: name.value, email: email.value, password: password.value, role: role.value, isActive: true,
+                    storeStatus: role.value === 'penjual' ? 'open' : undefined 
+                });
+                showNotif('Registrasi berhasil, silakan login.', 'success');
+                state.currentPage = 'login';
+                render();
+            },
+            handleLogout: () => {
+                state.currentUser = null;
+                state.cart = [];
+                state.currentPage = 'login';
+                render();
+            },
+
+            // Cart & Orders
+            addToCart: (pId) => {
+                const p = mockProducts.find(x => x.id === pId);
+                const item = state.cart.find(x => x.id === pId);
+                if (item) item.quantity++; else state.cart.push({...p, quantity: 1});
+                showNotif('Produk masuk keranjang', 'success');
+                render();
+            },
+            updateCart: (pId, delta) => {
+                const item = state.cart.find(x => x.id === pId);
+                if (item) {
+                    item.quantity += delta;
+                    if (item.quantity <= 0) state.cart = state.cart.filter(x => x.id !== pId);
+                    render();
+                }
+            },
+            checkout: () => {
+                if (state.cart.length === 0) return showNotif('Keranjang kosong', 'error');
+                // Group by seller
+                const bySeller = state.cart.reduce((acc, item) => {
+                    (acc[item.sellerId] = acc[item.sellerId] || []).push(item);
+                    return acc;
+                }, {});
+                
+                Object.entries(bySeller).forEach(([sellerId, items]) => {
+                    const total = items.reduce((sum, i) => sum + (i.price * i.quantity), 0);
+                    mockOrders.push({
+                        id: 'ord'+Date.now()+Math.floor(Math.random()*1000),
+                        userId: state.currentUser.uid,
+                        sellerId,
+                        items,
+                        total,
+                        status: 'pending',
+                        timestamp: new Date().toISOString()
+                    });
+                });
+                state.cart = [];
+                showNotif('Pesanan berhasil dibuat!', 'success');
+                state.currentPage = 'pembeliMenu'; // or order history
+                render();
+            },
+
+            // Seller Actions
+            toggleProductAvailability: (pid) => {
+                const p = mockProducts.find(x => x.id === pid);
+                if(p) { p.available = !p.available; render(); }
+            },
+            updateOrderStatus: (oid, status) => {
+                const o = mockOrders.find(x => x.id === oid);
+                if(o) { 
+                    o.status = status; 
+                    if(status === 'completed') adminEarnings += o.total * 0.1; // 10% fee mock
+                    render();
+                    showNotif('Status pesanan diperbarui', 'success');
+                }
+            },
+            
+            // Admin Actions
+            toggleUserActive: (uid) => {
+                const u = mockUsers.find(x => x.uid === uid);
+                if(u) { u.isActive = !u.isActive; render(); }
+            },
+
+            // New Function: Save/Export Menu
+            saveMenuAsJson: () => {
+                const myProducts = mockProducts.filter(p => p.sellerId === state.currentUser.uid);
+                const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(myProducts, null, 2));
+                const downloadAnchorNode = document.createElement('a');
+                downloadAnchorNode.setAttribute("href", dataStr);
+                downloadAnchorNode.setAttribute("download", "menu_kantin_" + new Date().toISOString().slice(0,10) + ".json");
+                document.body.appendChild(downloadAnchorNode);
+                downloadAnchorNode.click();
+                downloadAnchorNode.remove();
+                showNotif('Data menu berhasil disimpan (download)', 'success');
+            },
+
+            // Modals
+            openProductModal: (pid) => { state.editingProduct = pid ? mockProducts.find(p=>p.id===pid) : null; state.isProductModalOpen = true; render(); },
+            closeProductModal: () => { state.isProductModalOpen = false; render(); },
+            saveProduct: (e) => {
+                e.preventDefault();
+                const { name, price, img } = e.target.elements;
+                if (state.editingProduct) {
+                    Object.assign(state.editingProduct, { name: name.value, price: parseInt(price.value), imageUrl: img.value });
+                } else {
+                    mockProducts.push({
+                        id: 'p'+Date.now(), sellerId: state.currentUser.uid, name: name.value, price: parseInt(price.value), imageUrl: img.value, available: true
+                    });
+                }
+                state.isProductModalOpen = false; render();
+            }
+        };
+
+        // Helper for notification
+        function showNotif(msg, type) {
+            const div = document.createElement('div');
+            div.className = `fixed top-5 right-5 px-6 py-3 rounded shadow-lg text-white font-medium z-50 animate-fade-in-up ${type === 'success' ? 'bg-emerald-600' : 'bg-red-600'}`;
+            div.textContent = msg;
+            document.body.appendChild(div);
+            setTimeout(() => div.remove(), 3000);
+        }
+
+        // --- COMPONENT FUNCTIONS ---
+
+        const Layout = (content) => {
+            const role = state.currentUser?.role;
+            const cartCount = state.cart.reduce((a,b) => a+b.quantity, 0);
+            
+            let nav = '';
+            if (state.currentUser) {
+                nav = `
+                <nav class="bg-white/90 backdrop-blur-sm shadow-sm sticky top-0 z-30 border-b border-stone-200">
+                    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <div class="flex justify-between h-16">
+                            <div class="flex items-center">
+                                <i data-lucide="leaf" class="text-emerald-600 w-8 h-8"></i>
+                                <span class="ml-2 font-bold text-xl tracking-tight text-stone-800">shoIsho</span>
+                            </div>
+                            <div class="flex items-center space-x-4">
+                                ${role === 'pembeli' ? `
+                                    <button onclick="window.app.navigateTo('pembeliMenu')" class="p-2 text-stone-500 hover:text-emerald-600"><i data-lucide="home"></i></button>
+                                    <button onclick="window.app.navigateTo('pembeliCart')" class="p-2 text-stone-500 hover:text-emerald-600 relative">
+                                        <i data-lucide="shopping-cart"></i>
+                                        ${cartCount > 0 ? `<span class="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">${cartCount}</span>` : ''}
+                                    </button>
+                                ` : ''}
+                                <div class="hidden md:flex flex-col items-end mr-2">
+                                    <span class="text-sm font-semibold text-stone-700">${state.currentUser.name}</span>
+                                    <span class="text-xs text-stone-500 capitalize">${role}</span>
+                                </div>
+                                <button onclick="window.app.handleLogout()" class="p-2 text-stone-400 hover:text-red-500"><i data-lucide="log-out"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </nav>`;
+            }
+
+            return `${nav}<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 min-h-[calc(100vh-4rem)]">${content}</main>`;
+        };
+
+        const LoginPage = () => `
+            <div class="min-h-screen flex items-center justify-center p-4 bg-cover bg-center" style="background-image: url('https://images.unsplash.com/photo-1472214103451-9374bd1c798e?q=80&w=2070&auto=format&fit=crop');">
+                <div class="absolute inset-0 bg-stone-900/40 backdrop-blur-sm"></div>
+                <div class="relative w-full max-w-md bg-white/95 rounded-2xl shadow-2xl p-8 animate-fade-in-up border border-stone-200">
+                    <div class="text-center mb-8">
+                        <div class="bg-emerald-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <i data-lucide="leaf" class="w-8 h-8 text-emerald-600"></i>
+                        </div>
+                        <h1 class="text-3xl font-bold text-stone-800">shoIsho</h1>
+                        <p class="text-stone-500">Kantin Nuansa Alam</p>
+                    </div>
+                    <form onsubmit="window.app.handleLogin(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-stone-700 mb-1">Email</label>
+                            <div class="relative">
+                                <span class="absolute left-3 top-3 text-stone-400"><i data-lucide="mail" class="w-5 h-5"></i></span>
+                                <input type="email" name="email" class="w-full pl-10 pr-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none bg-stone-50" placeholder="email@sekolah.id" required>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-stone-700 mb-1">Password</label>
+                            <div class="relative">
+                                <span class="absolute left-3 top-3 text-stone-400"><i data-lucide="lock" class="w-5 h-5"></i></span>
+                                <input type="password" name="password" class="w-full pl-10 pr-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none bg-stone-50" placeholder="••••••" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full btn-primary py-3 rounded-lg text-lg shadow-lg">Masuk</button>
+                    </form>
+                    <div class="mt-6 text-center text-sm text-stone-500">
+                        Belum punya akun? <button onclick="window.app.navigateTo('register')" class="text-emerald-700 font-semibold hover:underline">Daftar Sekarang</button>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        const RegisterPage = () => `
+            <div class="min-h-screen flex items-center justify-center p-4 bg-stone-100" style="background-image: url('https://www.transparenttextures.com/patterns/cubes.png');">
+                <div class="w-full max-w-md bg-white rounded-2xl shadow-xl p-8 animate-fade-in-up border border-stone-200">
+                    <button onclick="window.app.navigateTo('login')" class="text-stone-400 hover:text-stone-600 mb-4 flex items-center gap-2"><i data-lucide="arrow-left" class="w-4 h-4"></i> Kembali</button>
+                    <h2 class="text-2xl font-bold text-stone-800 mb-6">Buat Akun Baru</h2>
+                    <form onsubmit="window.app.handleRegister(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-stone-700">Nama Lengkap</label>
+                            <input type="text" name="name" class="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none bg-stone-50" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-stone-700">Email</label>
+                            <input type="email" name="email" class="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none bg-stone-50" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-stone-700">Peran</label>
+                            <select name="role" class="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none bg-stone-50">
+                                <option value="pembeli">Siswa (Pembeli)</option>
+                                <option value="penjual">Kantin (Penjual)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-stone-700">Password</label>
+                            <input type="password" name="password" class="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none bg-stone-50" required>
+                        </div>
+                        <button type="submit" class="w-full btn-primary py-2 rounded-lg">Daftar</button>
+                    </form>
+                </div>
+            </div>
+        `;
+
+        const AdminDashboard = () => {
+            const totalSales = mockOrders.filter(o => o.status === 'completed').reduce((sum, o) => sum + o.total, 0);
+            const activeUsers = mockUsers.filter(u => u.isActive).length;
+            
+            let content = '';
+            if(state.adminView === 'overview') {
+                content = `
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                        <div class="card p-6 border-l-4 border-emerald-500">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="text-stone-500 text-sm">Total Penjualan</p>
+                                    <h3 class="text-2xl font-bold text-stone-800">Rp ${totalSales.toLocaleString('id-ID')}</h3>
+                                </div>
+                                <div class="p-2 bg-emerald-100 rounded-lg text-emerald-700"><i data-lucide="banknote"></i></div>
+                            </div>
+                        </div>
+                        <div class="card p-6 border-l-4 border-sky-500">
+                             <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="text-stone-500 text-sm">Pendapatan Admin</p>
+                                    <h3 class="text-2xl font-bold text-stone-800">Rp ${adminEarnings.toLocaleString('id-ID')}</h3>
+                                </div>
+                                <div class="p-2 bg-sky-100 rounded-lg text-sky-700"><i data-lucide="percent"></i></div>
+                            </div>
+                        </div>
+                        <div class="card p-6 border-l-4 border-amber-500">
+                             <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="text-stone-500 text-sm">Pengguna Aktif</p>
+                                    <h3 class="text-2xl font-bold text-stone-800">${activeUsers}</h3>
+                                </div>
+                                <div class="p-2 bg-amber-100 rounded-lg text-amber-700"><i data-lucide="users"></i></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (state.adminView === 'users') {
+                content = `
+                    <div class="card overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm text-stone-600">
+                                <thead class="bg-stone-100 text-stone-800 font-bold">
+                                    <tr>
+                                        <th class="px-6 py-4">Nama</th>
+                                        <th class="px-6 py-4">Email</th>
+                                        <th class="px-6 py-4">Peran</th>
+                                        <th class="px-6 py-4">Status</th>
+                                        <th class="px-6 py-4">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-stone-100">
+                                    ${mockUsers.map(u => `
+                                    <tr class="hover:bg-stone-50">
+                                        <td class="px-6 py-4 font-medium">${u.name}</td>
+                                        <td class="px-6 py-4">${u.email}</td>
+                                        <td class="px-6 py-4 capitalize">${u.role}</td>
+                                        <td class="px-6 py-4">
+                                            <span class="status-badge ${u.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}">
+                                                ${u.isActive ? 'Aktif' : 'Nonaktif'}
+                                            </span>
+                                        </td>
+                                        <td class="px-6 py-4">
+                                            <button onclick="window.app.toggleUserActive('${u.uid}')" class="text-sky-600 hover:underline">Toggle</button>
+                                        </td>
+                                    </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+            }
+
+            return Layout(`
+                <div class="flex flex-col md:flex-row gap-6">
+                    <aside class="w-full md:w-64 shrink-0 space-y-2">
+                        <button onclick="window.app.setAdminView('overview')" class="w-full text-left px-4 py-3 rounded-lg font-medium flex items-center gap-3 ${state.adminView==='overview'?'bg-emerald-100 text-emerald-800':'hover:bg-stone-100 text-stone-600'}"><i data-lucide="layout-dashboard" class="w-5 h-5"></i> Dashboard</button>
+                        <button onclick="window.app.setAdminView('users')" class="w-full text-left px-4 py-3 rounded-lg font-medium flex items-center gap-3 ${state.adminView==='users'?'bg-emerald-100 text-emerald-800':'hover:bg-stone-100 text-stone-600'}"><i data-lucide="users" class="w-5 h-5"></i> Pengguna</button>
+                        <button class="w-full text-left px-4 py-3 rounded-lg font-medium flex items-center gap-3 hover:bg-stone-100 text-stone-400 cursor-not-allowed"><i data-lucide="settings" class="w-5 h-5"></i> Pengaturan</button>
+                    </aside>
+                    <div class="flex-1 animate-fade-in-up">
+                        <h2 class="text-2xl font-bold mb-6 capitalize text-stone-800">${state.adminView}</h2>
+                        ${content}
+                    </div>
+                </div>
+            `);
+        };
+
+        const PenjualDashboard = () => {
+            const myProducts = mockProducts.filter(p => p.sellerId === state.currentUser.uid);
+            const myOrders = mockOrders.filter(o => o.sellerId === state.currentUser.uid);
+
+            let content = '';
+            if(state.penjualView === 'products') {
+                content = `
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold text-stone-800">Menu Saya</h2>
+                        <div class="flex gap-2">
+                            <button onclick="window.app.saveMenuAsJson()" class="btn-secondary px-4 py-2 rounded-lg flex items-center gap-2 text-emerald-700 border border-emerald-200 hover:bg-emerald-50">
+                                <i data-lucide="download" class="w-4 h-4"></i> Simpan Menu
+                            </button>
+                            <button onclick="window.app.openProductModal()" class="btn-primary px-4 py-2 rounded-lg flex items-center gap-2">
+                                <i data-lucide="plus" class="w-4 h-4"></i> Tambah
+                            </button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                        ${myProducts.map(p => `
+                            <div class="card overflow-hidden group relative border border-stone-200">
+                                <img src="${p.imageUrl}" class="w-full h-40 object-cover" alt="${p.name}">
+                                <div class="p-4">
+                                    <div class="flex justify-between items-start mb-2">
+                                        <h3 class="font-bold text-lg text-stone-800">${p.name}</h3>
+                                        <span class="text-emerald-700 font-bold">Rp ${p.price.toLocaleString('id-ID')}</span>
+                                    </div>
+                                    <div class="flex justify-between items-center mt-4">
+                                        <button onclick="window.app.toggleProductAvailability('${p.id}')" class="text-xs px-2 py-1 rounded border ${p.available ? 'border-emerald-500 text-emerald-700 bg-emerald-50' : 'border-stone-300 text-stone-400 bg-stone-50'}">
+                                            ${p.available ? 'Tersedia' : 'Habis'}
+                                        </button>
+                                        <button onclick="window.app.openProductModal('${p.id}')" class="text-stone-500 hover:text-emerald-600"><i data-lucide="edit-2" class="w-4 h-4"></i></button>
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            } else {
+                content = `
+                    <h2 class="text-xl font-bold mb-6 text-stone-800">Pesanan Masuk</h2>
+                    <div class="space-y-4">
+                        ${myOrders.length === 0 ? '<p class="text-stone-400 text-center py-8">Belum ada pesanan.</p>' : ''}
+                        ${myOrders.sort((a,b) => new Date(b.timestamp) - new Date(a.timestamp)).map(o => `
+                            <div class="card p-4 flex flex-col sm:flex-row justify-between gap-4 border-l-4 ${o.status === 'pending' ? 'border-amber-400' : (o.status === 'completed' ? 'border-emerald-500' : 'border-sky-400')}">
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <span class="font-bold text-lg text-stone-800">#${o.id.slice(-4)}</span>
+                                        <span class="status-badge status-${o.status}">${o.status}</span>
+                                    </div>
+                                    <p class="text-sm text-stone-500 mb-2">${new Date(o.timestamp).toLocaleString()}</p>
+                                    <ul class="text-sm space-y-1 text-stone-700">
+                                        ${o.items.map(i => `<li>${i.quantity}x ${i.name}</li>`).join('')}
+                                    </ul>
+                                    <p class="font-bold mt-2 text-emerald-700">Total: Rp ${o.total.toLocaleString('id-ID')}</p>
+                                </div>
+                                <div class="flex flex-row sm:flex-col gap-2 justify-center">
+                                    ${o.status === 'pending' ? `
+                                        <button onclick="window.app.updateOrderStatus('${o.id}', 'diproses')" class="px-4 py-2 bg-sky-600 text-white rounded hover:bg-sky-700 text-sm">Proses</button>
+                                        <button onclick="window.app.updateOrderStatus('${o.id}', 'cancelled')" class="px-4 py-2 bg-red-100 text-red-600 rounded hover:bg-red-200 text-sm">Tolak</button>
+                                    ` : ''}
+                                    ${o.status === 'diproses' ? `
+                                        <button onclick="window.app.updateOrderStatus('${o.id}', 'siap')" class="px-4 py-2 bg-amber-500 text-white rounded hover:bg-amber-600 text-sm">Siap Saji</button>
+                                    ` : ''}
+                                     ${o.status === 'siap' ? `
+                                        <button onclick="window.app.updateOrderStatus('${o.id}', 'completed')" class="px-4 py-2 bg-emerald-600 text-white rounded hover:bg-emerald-700 text-sm">Selesai</button>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }
+
+            return Layout(`
+                <div class="flex flex-col gap-6">
+                    <div class="flex gap-2 overflow-x-auto pb-2">
+                        <button onclick="window.app.setPenjualView('orders')" class="px-6 py-2 rounded-full whitespace-nowrap font-medium transition ${state.penjualView==='orders'?'bg-emerald-700 text-white shadow-lg':'bg-white text-stone-600 hover:bg-stone-50'}">Pesanan</button>
+                        <button onclick="window.app.setPenjualView('products')" class="px-6 py-2 rounded-full whitespace-nowrap font-medium transition ${state.penjualView==='products'?'bg-emerald-700 text-white shadow-lg':'bg-white text-stone-600 hover:bg-stone-50'}">Kelola Menu</button>
+                    </div>
+                    <div class="animate-fade-in-up">
+                        ${content}
+                    </div>
+                </div>
+            `);
+        };
+
+        const PembeliMenu = () => {
+            const filteredProducts = mockProducts.filter(p => 
+                p.available && p.name.toLowerCase().includes(state.searchQuery.toLowerCase())
+            );
+
+            return Layout(`
+                <div class="mb-8 text-center">
+                    <h1 class="text-3xl font-bold text-stone-800 mb-2">Mau makan apa hari ini?</h1>
+                    <div class="max-w-md mx-auto relative mt-6">
+                        <i data-lucide="search" class="absolute left-4 top-3.5 text-stone-400 w-5 h-5"></i>
+                        <input type="text" placeholder="Cari nasi goreng, jus, dll..." 
+                            class="w-full pl-12 pr-4 py-3 rounded-full border border-stone-200 shadow-md focus:ring-2 focus:ring-emerald-400 outline-none text-stone-700 bg-white"
+                            oninput="window.app.setSearchQuery(this.value)" value="${state.searchQuery}">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 animate-fade-in-up">
+                    ${filteredProducts.map(p => `
+                        <div class="card overflow-hidden group border border-stone-200">
+                            <div class="relative h-48 overflow-hidden">
+                                <img src="${p.imageUrl}" alt="${p.name}" class="w-full h-full object-cover transition duration-500 group-hover:scale-110">
+                                <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-stone-900/60 to-transparent p-4">
+                                    <p class="text-stone-100 font-semibold text-sm truncate">${mockUsers.find(u=>u.uid===p.sellerId)?.name}</p>
+                                </div>
+                            </div>
+                            <div class="p-4 bg-white">
+                                <div class="flex justify-between items-start mb-2">
+                                    <h3 class="font-bold text-stone-800 line-clamp-1">${p.name}</h3>
+                                </div>
+                                <div class="flex justify-between items-end mt-4">
+                                    <span class="text-emerald-700 font-bold text-lg">Rp ${p.price.toLocaleString('id-ID')}</span>
+                                    <button onclick="window.app.addToCart('${p.id}')" class="btn-primary w-8 h-8 rounded-full flex items-center justify-center p-0"><i data-lucide="plus" class="w-5 h-5"></i></button>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+                ${filteredProducts.length === 0 ? `<div class="text-center py-12 text-stone-400"><i data-lucide="leaf" class="w-12 h-12 mx-auto mb-3"></i><p>Menu tidak ditemukan</p></div>` : ''}
+            `);
+        };
+
+        const PembeliCart = () => {
+            const total = state.cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            
+            return Layout(`
+                <div class="max-w-3xl mx-auto animate-fade-in-up">
+                    <h2 class="text-2xl font-bold mb-6 text-stone-800">Keranjang Saya</h2>
+                    
+                    ${state.cart.length === 0 ? `
+                        <div class="text-center py-12 bg-white rounded-xl shadow-sm border border-stone-200">
+                            <div class="bg-stone-100 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4">
+                                <i data-lucide="shopping-cart" class="w-10 h-10 text-stone-400"></i>
+                            </div>
+                            <p class="text-stone-500">Keranjang masih kosong</p>
+                            <button onclick="window.app.navigateTo('pembeliMenu')" class="mt-4 text-emerald-700 font-medium hover:underline">Cari Makanan</button>
+                        </div>
+                    ` : `
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                        <div class="md:col-span-2 space-y-4">
+                            ${state.cart.map(item => `
+                                <div class="card p-4 flex items-center gap-4">
+                                    <img src="${item.imageUrl}" class="w-20 h-20 rounded-lg object-cover border border-stone-200">
+                                    <div class="flex-1">
+                                        <h3 class="font-bold text-stone-800">${item.name}</h3>
+                                        <p class="text-sm text-stone-500">@${mockUsers.find(u=>u.uid===item.sellerId)?.name}</p>
+                                        <p class="text-emerald-700 font-bold mt-1">Rp ${item.price.toLocaleString('id-ID')}</p>
+                                    </div>
+                                    <div class="flex items-center bg-stone-100 rounded-lg">
+                                        <button onclick="window.app.updateCart('${item.id}', -1)" class="p-2 hover:bg-stone-200 rounded-l-lg"><i data-lucide="minus" class="w-4 h-4 text-stone-600"></i></button>
+                                        <span class="px-2 font-medium text-sm w-8 text-center text-stone-800">${item.quantity}</span>
+                                        <button onclick="window.app.updateCart('${item.id}', 1)" class="p-2 hover:bg-stone-200 rounded-r-lg"><i data-lucide="plus" class="w-4 h-4 text-stone-600"></i></button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="md:col-span-1">
+                            <div class="card p-6 sticky top-24">
+                                <h3 class="font-bold text-lg mb-4 text-stone-800">Ringkasan</h3>
+                                <div class="flex justify-between mb-2 text-stone-600">
+                                    <span>Item (${state.cart.reduce((a,b)=>a+b.quantity,0)})</span>
+                                    <span>Rp ${total.toLocaleString('id-ID')}</span>
+                                </div>
+                                <div class="border-t border-stone-200 my-4"></div>
+                                <div class="flex justify-between mb-6 font-bold text-xl text-stone-800">
+                                    <span>Total</span>
+                                    <span>Rp ${total.toLocaleString('id-ID')}</span>
+                                </div>
+                                <button onclick="window.app.checkout()" class="w-full btn-primary py-3 rounded-lg shadow-lg">Bayar Sekarang</button>
+                            </div>
+                        </div>
+                    </div>
+                    `}
+                </div>
+            `);
+        };
+
+        const ProductModal = () => {
+            if (!state.isProductModalOpen) return '';
+            const p = state.editingProduct || { name: '', price: '', imageUrl: '' };
+            return `
+                <div class="modal-overlay">
+                    <div class="bg-white rounded-2xl p-6 w-full max-w-md m-4 animate-fade-in-up border border-stone-200">
+                        <h3 class="text-xl font-bold mb-4 text-stone-800">${state.editingProduct ? 'Edit Menu' : 'Tambah Menu Baru'}</h3>
+                        <form onsubmit="window.app.saveProduct(event)" class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-stone-700">Nama Makanan</label>
+                                <input type="text" name="name" value="${p.name}" class="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-emerald-500 outline-none" required>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-stone-700">Harga (Rp)</label>
+                                <input type="number" name="price" value="${p.price}" class="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-emerald-500 outline-none" required>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-stone-700">URL Gambar</label>
+                                <input type="url" name="img" value="${p.imageUrl}" class="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-emerald-500 outline-none" placeholder="https://..." required>
+                            </div>
+                            <div class="flex justify-end gap-2 mt-6">
+                                <button type="button" onclick="window.app.closeProductModal()" class="px-4 py-2 text-stone-600 hover:bg-stone-100 rounded-lg">Batal</button>
+                                <button type="submit" class="btn-primary px-6 py-2 rounded-lg">Simpan</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            `;
+        };
+
+        // --- RENDER ENGINE ---
+        function render() {
+            const appDiv = document.getElementById('app');
+            let content = '';
+
+            switch(state.currentPage) {
+                case 'login': content = LoginPage(); break;
+                case 'register': content = RegisterPage(); break;
+                case 'adminDashboard': content = AdminDashboard(); break;
+                case 'penjualDashboard': content = PenjualDashboard(); break;
+                case 'pembeliMenu': content = PembeliMenu(); break;
+                case 'pembeliCart': content = PembeliCart(); break;
+                default: content = LoginPage();
+            }
+
+            appDiv.innerHTML = content + ProductModal();
+            lucide.createIcons();
+        }
+
+        // Initialize
+        render();
+    </script>
+</body>
+</html>
